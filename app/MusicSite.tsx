@@ -23,7 +23,7 @@ const tracks = [
   },
 ];
 
-const waveform = [34, 52, 28, 72, 46, 82, 38, 64, 92, 44, 68, 36, 76, 54, 88, 42];
+const idleWaveform = [34, 52, 28, 72, 46, 82, 38, 64, 92, 44, 68, 36, 76, 54, 88, 42];
 
 function formatTime(value: number) {
   if (!Number.isFinite(value)) return "00:00";
@@ -40,15 +40,95 @@ function formatTime(value: number) {
 
 export function MusicSite() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const sourceRef = useRef<MediaElementAudioSourceNode | null>(null);
+  const frequencyDataRef = useRef<Uint8Array | null>(null);
+  const animationFrameRef = useRef<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(0.72);
+  const [bars, setBars] = useState(idleWaveform);
+  const [heroVars, setHeroVars] = useState({
+    x: "62%",
+    y: "28%",
+    tiltX: "0deg",
+    tiltY: "0deg",
+  });
 
   const currentTrack = tracks[0];
   const progressLabel = useMemo(() => formatTime(progress), [progress]);
   const durationLabel = useMemo(() => formatTime(duration), [duration]);
   const progressPercent = duration ? `${(progress / duration) * 100}%` : "0%";
+
+  const stopVisualizer = () => {
+    if (animationFrameRef.current !== null) {
+      cancelAnimationFrame(animationFrameRef.current);
+      animationFrameRef.current = null;
+    }
+
+    setBars(idleWaveform);
+  };
+
+  const startVisualizer = () => {
+    const analyser = analyserRef.current;
+    const frequencyData = frequencyDataRef.current;
+    if (!analyser || !frequencyData) return;
+
+    const tick = () => {
+      analyser.getByteFrequencyData(frequencyData);
+
+      const bucketSize = Math.max(1, Math.floor(frequencyData.length / idleWaveform.length));
+      const nextBars = idleWaveform.map((fallback, index) => {
+        const start = index * bucketSize;
+        const bucket = frequencyData.slice(start, start + bucketSize);
+        const average = bucket.reduce((sum, value) => sum + value, 0) / bucket.length;
+        const energy = average / 255;
+
+        return Math.max(16, Math.min(100, fallback * 0.24 + energy * 96));
+      });
+
+      setBars(nextBars);
+      animationFrameRef.current = requestAnimationFrame(tick);
+    };
+
+    if (animationFrameRef.current !== null) {
+      cancelAnimationFrame(animationFrameRef.current);
+    }
+
+    animationFrameRef.current = requestAnimationFrame(tick);
+  };
+
+  const setupAnalyser = async () => {
+    const audio = audioRef.current;
+    if (!audio || analyserRef.current) {
+      await audioContextRef.current?.resume();
+      return;
+    }
+
+    const browserWindow = window as typeof window & {
+      webkitAudioContext?: typeof AudioContext;
+    };
+    const AudioContextConstructor = window.AudioContext ?? browserWindow.webkitAudioContext;
+    if (!AudioContextConstructor) return;
+
+    const context = new AudioContextConstructor();
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 128;
+    analyser.smoothingTimeConstant = 0.72;
+
+    const source = context.createMediaElementSource(audio);
+    source.connect(analyser);
+    analyser.connect(context.destination);
+
+    audioContextRef.current = context;
+    analyserRef.current = analyser;
+    sourceRef.current = source;
+    frequencyDataRef.current = new Uint8Array(analyser.frequencyBinCount);
+
+    await context.resume();
+  };
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -63,31 +143,62 @@ export function MusicSite() {
 
     const handleTime = () => setProgress(audio.currentTime);
     const handleMeta = () => setDuration(audio.duration);
-    const handleEnded = () => setIsPlaying(false);
+    const handleEnded = () => {
+      setIsPlaying(false);
+      stopVisualizer();
+    };
+    const handlePause = () => {
+      setIsPlaying(false);
+      stopVisualizer();
+    };
+    const handlePlay = () => {
+      setIsPlaying(true);
+      startVisualizer();
+    };
 
     audio.addEventListener("timeupdate", handleTime);
     audio.addEventListener("loadedmetadata", handleMeta);
     audio.addEventListener("ended", handleEnded);
+    audio.addEventListener("pause", handlePause);
+    audio.addEventListener("play", handlePlay);
 
     return () => {
       audio.removeEventListener("timeupdate", handleTime);
       audio.removeEventListener("loadedmetadata", handleMeta);
       audio.removeEventListener("ended", handleEnded);
+      audio.removeEventListener("pause", handlePause);
+      audio.removeEventListener("play", handlePlay);
+      stopVisualizer();
     };
   }, []);
+
+  const playAudio = async () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    await setupAnalyser();
+    await audio.play();
+    startVisualizer();
+  };
+
+  const pauseAudio = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    audio.pause();
+    stopVisualizer();
+  };
 
   const togglePlayback = async () => {
     const audio = audioRef.current;
     if (!audio) return;
 
     if (audio.paused) {
-      await audio.play();
-      setIsPlaying(true);
+      await playAudio();
       return;
     }
 
-    audio.pause();
-    setIsPlaying(false);
+    pauseAudio();
   };
 
   const seek = (value: string) => {
@@ -99,23 +210,61 @@ export function MusicSite() {
     setProgress(nextTime);
   };
 
+  const handleHeroMove = (event: React.PointerEvent<HTMLElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = ((event.clientX - rect.left) / rect.width) * 100;
+    const y = ((event.clientY - rect.top) / rect.height) * 100;
+
+    setHeroVars({
+      x: `${x}%`,
+      y: `${y}%`,
+      tiltX: `${(50 - y) / 34}deg`,
+      tiltY: `${(x - 50) / 28}deg`,
+    });
+  };
+
   return (
     <main className="site-shell">
       <audio ref={audioRef} src="/Kamnh.mp3" preload="metadata" />
 
-      <section className="poster-hero" aria-label="暮声电台音乐海报">
-        <div className="poster-image" />
+      <section
+        className="poster-hero"
+        aria-label="暮声电台音乐海报"
+        data-playing={isPlaying}
+        onPointerMove={handleHeroMove}
+        style={
+          {
+            "--mouse-x": heroVars.x,
+            "--mouse-y": heroVars.y,
+            "--tilt-x": heroVars.tiltX,
+            "--tilt-y": heroVars.tiltY,
+          } as React.CSSProperties
+        }
+      >
+        <video
+          className="poster-video"
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+          poster="/poster.webp"
+          aria-hidden="true"
+        >
+          <source src="/stage-loop.mp4" type="video/mp4" />
+        </video>
         <div className="poster-vignette" />
+        <div className="mouse-aura" aria-hidden="true" />
 
         <header className="topbar">
-          <a className="brand" href="#top" aria-label="暮声电台首页">
+          <a className="brand magnetic-link" href="#top" aria-label="暮声电台首页">
             <span className="brand-mark" aria-hidden="true" />
             <span>暮声电台</span>
           </a>
           <nav className="nav-links" aria-label="主导航">
-            <a href="#listen">收听</a>
-            <a href="#queue">曲目</a>
-            <a href="#journal">现场</a>
+            <a className="magnetic-link" href="#listen">收听</a>
+            <a className="magnetic-link" href="#queue">曲目</a>
+            <a className="magnetic-link" href="#journal">现场</a>
           </nav>
         </header>
 
@@ -127,31 +276,58 @@ export function MusicSite() {
           </p>
 
           <div className="hero-actions" id="listen">
-            <button className="play-button" type="button" onClick={togglePlayback}>
-              <span aria-hidden="true">{isPlaying ? "II" : ">"}</span>
-              <span>{isPlaying ? "暂停播放" : "立即播放"}</span>
-            </button>
-            <a className="ghost-link" href="#queue">
+            <a className="ghost-link magnetic-link" href="#queue">
               查看曲目
             </a>
           </div>
         </div>
 
-        <aside className="now-playing" aria-label="当前播放">
-          <div className="disc" data-playing={isPlaying}>
+        <aside className="now-playing" aria-label="当前播放" data-playing={isPlaying}>
+          <button
+            className="disc"
+            type="button"
+            onClick={togglePlayback}
+            aria-label={isPlaying ? "暂停当前音乐" : "播放当前音乐"}
+            aria-pressed={isPlaying}
+            data-playing={isPlaying}
+          >
             <span />
-          </div>
+            <strong>{isPlaying ? "暂停" : "播放"}</strong>
+          </button>
 
           <div className="track-meta">
-            <p>正在播放</p>
+            <p>{isPlaying ? "正在播放" : "等待播放"}</p>
             <h2>{currentTrack.title}</h2>
             <span>{currentTrack.artist}</span>
           </div>
 
-          <div className="waveform" aria-hidden="true">
-            {waveform.map((height, index) => (
+          <div className="transport-controls" aria-label="播放控制">
+            <button
+              className="transport-button"
+              type="button"
+              onClick={playAudio}
+              disabled={isPlaying}
+              aria-label="播放音乐"
+            >
+              <span aria-hidden="true">▶</span>
+              播放
+            </button>
+            <button
+              className="transport-button"
+              type="button"
+              onClick={pauseAudio}
+              disabled={!isPlaying}
+              aria-label="暂停音乐"
+            >
+              <span aria-hidden="true">II</span>
+              暂停
+            </button>
+          </div>
+
+          <div className="waveform" data-playing={isPlaying} aria-label="音频律动波形">
+            {bars.map((height, index) => (
               <i
-                key={`${height}-${index}`}
+                key={index}
                 style={{ "--bar-height": `${height}%` } as React.CSSProperties}
                 data-playing={isPlaying}
               />
