@@ -1,0 +1,16 @@
+[build]
+command = "npm run netlify:build"
+publish = "netlify-dist"
+
+[build.environment]
+NODE_VERSION = "22"
+
+[[headers]]
+for = "/*.mp3"
+[headers.values]
+Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+for = "/*.mp4"
+[headers.values]
+Cache-Control = "public, max-age=31536000, immutable"

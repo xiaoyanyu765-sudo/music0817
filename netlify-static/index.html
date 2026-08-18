@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>暮声电台 | Afterglow Sessions</title>
+    <meta name="description" content="一个以全屏视频海报、深色舞台光和沉浸式播放体验组成的音乐网站。" />
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="site-shell">
+      <audio id="audio" src="/Kamnh.mp3" preload="metadata"></audio>
+
+      <section class="poster-hero" aria-label="暮声电台音乐海报">
+        <video class="poster-video" autoplay muted loop playsinline preload="auto" poster="/poster.webp" aria-hidden="true">
+          <source src="/stage-loop.mp4" type="video/mp4" />
+        </video>
+        <div class="poster-vignette"></div>
+        <div class="mouse-aura" aria-hidden="true"></div>
+
+        <header class="topbar">
+          <a class="brand magnetic-link" href="#top" aria-label="暮声电台首页">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span>暮声电台</span>
+          </a>
+          <nav class="nav-links" aria-label="主导航">
+            <a class="magnetic-link" href="#listen">收听</a>
+            <a class="magnetic-link" href="#queue">曲目</a>
+            <a class="magnetic-link" href="#journal">现场</a>
+          </nav>
+        </header>
+
+        <div class="hero-content" id="top">
+          <p class="eyebrow">AFTERGLOW SESSIONS / 01</p>
+          <h1>把夜色调成一首慢歌</h1>
+          <p class="hero-copy">低光、橙雾、留白的人声采样。暮声电台为深夜独处准备一场不急着结束的播放。</p>
+          <div class="hero-actions" id="listen">
+            <a class="ghost-link magnetic-link" href="#queue">查看曲目</a>
+          </div>
+        </div>
+
+        <aside class="now-playing" aria-label="当前播放">
+          <button class="disc" type="button" id="discButton" aria-label="播放当前音乐" aria-pressed="false">
+            <span></span>
+            <strong>播放</strong>
+          </button>
+
+          <div class="track-meta">
+            <p id="statusText">等待播放</p>
+            <h2>Afterglow Prayer</h2>
+            <span>Kamnh</span>
+          </div>
+
+          <div class="transport-controls" aria-label="播放控制">
+            <button class="transport-button" type="button" id="playButton" aria-label="播放音乐">
+              <span aria-hidden="true">▶</span>
+              播放
+            </button>
+            <button class="transport-button" type="button" id="pauseButton" aria-label="暂停音乐" disabled>
+              <span aria-hidden="true">II</span>
+              暂停
+            </button>
+          </div>
+
+          <div class="waveform" id="waveform" aria-label="音频律动波形"></div>
+
+          <div class="timeline">
+            <span id="progressLabel">00:00</span>
+            <input id="progressInput" aria-label="播放进度" type="range" min="0" max="0" step="1" value="0" />
+            <span id="durationLabel">00:00</span>
+          </div>
+
+          <label class="volume-control">
+            <span>音量</span>
+            <input id="volumeInput" aria-label="音量" type="range" min="0" max="1" step="0.01" value="0.72" />
+          </label>
+        </aside>
+      </section>
+
+      <section class="content-band" id="queue" aria-label="精选曲目">
+        <div class="section-heading">
+          <p class="eyebrow">CURATED QUEUE</p>
+          <h2>给黑暗留出呼吸</h2>
+        </div>
+
+        <div class="track-list">
+          <article class="track-card">
+            <span class="track-index">01</span>
+            <div>
+              <h3>Afterglow Prayer</h3>
+              <p>Kamnh</p>
+            </div>
+            <span>低频 / 人声切片</span>
+            <time>03:48</time>
+          </article>
+          <article class="track-card">
+            <span class="track-index">02</span>
+            <div>
+              <h3>Orange Smoke</h3>
+              <p>Late Room</p>
+            </div>
+            <span>暗场 / 合成器</span>
+            <time>04:12</time>
+          </article>
+          <article class="track-card">
+            <span class="track-index">03</span>
+            <div>
+              <h3>Neon Alone</h3>
+              <p>North Exit</p>
+            </div>
+            <span>节拍 / 夜行</span>
+            <time>02:56</time>
+          </article>
+        </div>
+      </section>
+
+      <section class="journal-band" id="journal" aria-label="现场札记">
+        <div>
+          <p class="eyebrow">FIELD NOTES</p>
+          <h2>像海报一样播放</h2>
+        </div>
+        <p>这个频道不追逐喧闹的高潮。它把封面里的逆光、烟雾和低头的剪影保留下来，让每一次点击播放都像重新走进一间温热的排练室。</p>
+      </section>
+    </main>
+    <script src="/player.js" type="module"></script>
+  </body>
+</html>
